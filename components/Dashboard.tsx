@@ -1,136 +1,167 @@
 
-import React from 'react';
-import { UserIcon, CheckIcon, CalendarIcon, FactoryIcon, ChartIcon } from './icons';
+import React, { useMemo } from 'react';
+import { Worker, AttendanceData, AttendanceStatus } from '../types';
+import { formatDateKey, STATUS_DETAILS, AttendanceCategory } from '../constants';
+import { UsersIcon, CheckIcon, AlertTriangleIcon, FactoryIcon, ChartBarIcon } from './icons';
 
 interface DashboardProps {
-    stats: {
-        present: number;
-        absent: number;
-        license: number;
-        total: number;
-        unmarked: number;
-    };
-    sectionStats: Record<string, { total: number; present: number }>;
+    workers: Worker[];
+    attendance: AttendanceData;
+    onNavigate: (view: any) => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ stats, sectionStats }) => {
-    const attendanceRate = stats.total > 0 ? Math.round((stats.present / stats.total) * 100) : 0;
+const Dashboard: React.FC<DashboardProps> = ({ workers, attendance, onNavigate }) => {
+    const todayKey = formatDateKey(new Date());
+
+    const stats = useMemo(() => {
+        const activeWorkers = workers.filter(w => w.active);
+        const total = activeWorkers.length;
+        
+        let present = 0;
+        let absent = 0;
+        let justified = 0;
+        const sectionStats: Record<string, { total: number; present: number }> = {};
+
+        activeWorkers.forEach(w => {
+            // Init section
+            if (!sectionStats[w.section]) sectionStats[w.section] = { total: 0, present: 0 };
+            sectionStats[w.section].total++;
+
+            const status = attendance[w.id]?.[todayKey];
+            if (status) {
+                const detail = STATUS_DETAILS[status];
+                if (detail.category === AttendanceCategory.PRESENT) {
+                    present++;
+                    sectionStats[w.section].present++;
+                } else if (detail.category === AttendanceCategory.ABSENT) {
+                    absent++;
+                } else {
+                    justified++;
+                }
+            }
+        });
+
+        return {
+            total,
+            present,
+            absent,
+            justified,
+            attendanceRate: total > 0 ? Math.round((present / total) * 100) : 0,
+            sections: Object.entries(sectionStats).map(([name, data]) => ({
+                name,
+                rate: data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
+                ...data
+            })).sort((a, b) => b.rate - a.rate)
+        };
+    }, [workers, attendance, todayKey]);
 
     return (
-        <div className="p-6 max-w-7xl mx-auto space-y-8 animate-fadeIn transition-colors duration-300">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Resumen Operativo</h1>
-                    <p className="text-slate-500 dark:text-gray-400">Métricas de asistencia en tiempo real</p>
+        <div className="p-6 sm:p-8 max-w-7xl mx-auto animate-fadeIn">
+            <div className="mb-8">
+                <h2 className="text-2xl font-black text-slate-800 dark:text-white">Panel General</h2>
+                <p className="text-sm text-slate-500 dark:text-gray-400 font-medium">Resumen de operaciones del {new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+                <div onClick={() => onNavigate('workers')} className="bg-white dark:bg-gray-800 p-6 rounded-3xl border border-slate-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden">
+                    <div className="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity"><UsersIcon className="w-24 h-24 text-indigo-600" /></div>
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl text-indigo-600 dark:text-indigo-400">
+                            <UsersIcon className="w-6 h-6" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Dotación</span>
+                    </div>
+                    <div className="text-4xl font-black text-slate-800 dark:text-white">{stats.total}</div>
+                    <div className="text-xs font-medium text-slate-500 mt-1">Trabajadores activos</div>
                 </div>
-                <div className="flex items-center gap-2 bg-white dark:bg-gray-800 px-4 py-2 rounded-full shadow-sm border border-slate-200 dark:border-gray-700 self-start md:self-auto">
-                    <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]"></span>
-                    <span className="text-sm font-bold text-slate-600 dark:text-gray-300">Sistema Activo</span>
+
+                <div onClick={() => onNavigate('attendance')} className="bg-white dark:bg-gray-800 p-6 rounded-3xl border border-slate-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden">
+                    <div className="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity"><CheckIcon className="w-24 h-24 text-emerald-600" /></div>
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl text-emerald-600 dark:text-emerald-400">
+                            <CheckIcon className="w-6 h-6" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Asistencia</span>
+                    </div>
+                    <div className="text-4xl font-black text-slate-800 dark:text-white">{stats.attendanceRate}%</div>
+                    <div className="text-xs font-bold text-emerald-600 mt-1 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> {stats.present} Presentes
+                    </div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 p-6 rounded-3xl border border-slate-100 dark:border-gray-700 shadow-sm relative overflow-hidden">
+                    <div className="absolute right-0 top-0 p-4 opacity-5"><AlertTriangleIcon className="w-24 h-24 text-red-600" /></div>
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="p-3 bg-red-50 dark:bg-red-900/30 rounded-2xl text-red-600 dark:text-red-400">
+                            <AlertTriangleIcon className="w-6 h-6" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Ausencias</span>
+                    </div>
+                    <div className="text-4xl font-black text-slate-800 dark:text-white">{stats.absent}</div>
+                    <div className="text-xs font-medium text-red-500 mt-1 font-bold">Sin justificar</div>
+                </div>
+
+                <div className="bg-white dark:bg-gray-800 p-6 rounded-3xl border border-slate-100 dark:border-gray-700 shadow-sm relative overflow-hidden">
+                    <div className="absolute right-0 top-0 p-4 opacity-5"><ChartBarIcon className="w-24 h-24 text-blue-600" /></div>
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl text-blue-600 dark:text-blue-400">
+                            <ChartBarIcon className="w-6 h-6" />
+                        </div>
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Licencias</span>
+                    </div>
+                    <div className="text-4xl font-black text-slate-800 dark:text-white">{stats.justified}</div>
+                    <div className="text-xs font-medium text-slate-500 mt-1">Justificados / Vacaciones</div>
                 </div>
             </div>
 
-            {/* Main Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-700 hover:shadow-md transition-all relative overflow-hidden group">
-                    <div className="absolute right-0 top-0 p-6 opacity-5 dark:opacity-10 group-hover:opacity-20 transition-opacity">
-                        <UserIcon className="w-24 h-24 text-indigo-600 dark:text-indigo-400" />
-                    </div>
-                    <span className="text-xs font-bold text-indigo-500 dark:text-indigo-400 uppercase tracking-widest">Total Personal</span>
-                    <div className="flex items-end justify-between mt-4 relative z-10">
-                        <span className="text-4xl font-extrabold text-slate-800 dark:text-white">{stats.total}</span>
-                        <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl text-indigo-600 dark:text-indigo-400"><UserIcon className="w-6 h-6" /></div>
-                    </div>
-                    <div className="mt-3 text-xs font-medium text-slate-400 dark:text-gray-500">Plantilla activa</div>
-                </div>
-
-                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-700 hover:shadow-md transition-all relative overflow-hidden group">
-                    <div className="absolute right-0 top-0 p-6 opacity-5 dark:opacity-10 group-hover:opacity-20 transition-opacity">
-                        <CheckIcon className="w-24 h-24 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">Asistencia Global</span>
-                    <div className="flex items-end justify-between mt-4 relative z-10">
-                        <span className="text-4xl font-extrabold text-slate-800 dark:text-white">{attendanceRate}%</span>
-                        <div className="p-2.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-xl text-emerald-600 dark:text-emerald-400"><CheckIcon className="w-6 h-6" /></div>
-                    </div>
-                    <div className="w-full bg-slate-100 dark:bg-gray-700 h-1.5 rounded-full mt-4 overflow-hidden">
-                        <div className="bg-emerald-500 h-full rounded-full transition-all duration-1000" style={{ width: `${attendanceRate}%` }}></div>
-                    </div>
-                </div>
-
-                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-700 hover:shadow-md transition-all relative overflow-hidden group">
-                    <div className="absolute right-0 top-0 p-6 opacity-5 dark:opacity-10 group-hover:opacity-20 transition-opacity">
-                        <CalendarIcon className="w-24 h-24 text-amber-600 dark:text-amber-400" />
-                    </div>
-                    <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">Licencias / Vac.</span>
-                    <div className="flex items-end justify-between mt-4 relative z-10">
-                        <span className="text-4xl font-extrabold text-slate-800 dark:text-white">{stats.license}</span>
-                        <div className="p-2.5 bg-amber-50 dark:bg-amber-900/30 rounded-xl text-amber-600 dark:text-amber-400"><CalendarIcon className="w-6 h-6" /></div>
-                    </div>
-                    <div className="mt-3 text-xs font-medium text-slate-400 dark:text-gray-500">Ausencias justificadas</div>
-                </div>
-
-                <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-700 hover:shadow-md transition-all relative overflow-hidden group">
-                    <div className="absolute right-0 top-0 p-6 opacity-5 dark:opacity-10 group-hover:opacity-20 transition-opacity">
-                        <ChartIcon className="w-24 h-24 text-red-600 dark:text-red-400" />
-                    </div>
-                    <span className="text-xs font-bold text-red-500 dark:text-red-400 uppercase tracking-widest">Ausentes / Pendiente</span>
-                    <div className="flex items-end justify-between mt-4 relative z-10">
-                        <span className="text-4xl font-extrabold text-slate-800 dark:text-white">{stats.absent + stats.unmarked}</span>
-                        <div className="p-2.5 bg-red-50 dark:bg-red-900/30 rounded-xl text-red-600 dark:text-red-400"><div className="w-6 h-6 flex items-center justify-center font-bold text-xl">!</div></div>
-                    </div>
-                     <div className="mt-3 text-xs font-medium text-slate-400 dark:text-gray-500">Requiere revisión</div>
-                </div>
-            </div>
-
-            {/* Section Breakdown */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
-                <div className="p-6 border-b border-slate-100 dark:border-gray-700 flex justify-between items-center">
-                    <h3 className="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                        <FactoryIcon className="text-slate-400 dark:text-gray-500"/>
-                        Desglose por Sección
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Section Breakdown */}
+                <div className="lg:col-span-2 bg-white dark:bg-gray-800 p-6 sm:p-8 rounded-3xl border border-slate-100 dark:border-gray-700 shadow-sm">
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-2">
+                        <FactoryIcon className="w-5 h-5 text-slate-400"/> Asistencia por Sección
                     </h3>
+                    <div className="space-y-5">
+                        {stats.sections.map((s) => (
+                            <div key={s.name} className="group">
+                                <div className="flex justify-between items-end mb-2">
+                                    <span className="font-bold text-sm text-slate-700 dark:text-gray-300">{s.name}</span>
+                                    <span className="text-xs font-mono text-slate-500 font-medium">{s.present}/{s.total} ({s.rate}%)</span>
+                                </div>
+                                <div className="h-3 w-full bg-slate-100 dark:bg-gray-700 rounded-full overflow-hidden">
+                                    <div 
+                                        className={`h-full rounded-full transition-all duration-1000 ease-out ${
+                                            s.rate >= 90 ? 'bg-emerald-500' : 
+                                            s.rate >= 75 ? 'bg-amber-500' : 'bg-red-500'
+                                        }`} 
+                                        style={{ width: `${s.rate}%` }}
+                                    ></div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 </div>
-                <div className="p-0 overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="bg-slate-50 dark:bg-gray-750 text-xs uppercase text-slate-500 dark:text-gray-400 font-bold border-b border-slate-100 dark:border-gray-700">
-                                <th className="px-6 py-4">Sección</th>
-                                <th className="px-6 py-4 text-center">Total Personal</th>
-                                <th className="px-6 py-4 text-center">Presentes</th>
-                                <th className="px-6 py-4">KPI Asistencia</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-gray-700">
-                            {Object.entries(sectionStats).map(([section, data], index) => {
-                                const percentage = data.total > 0 ? Math.round((data.present / data.total) * 100) : 0;
-                                return (
-                                    <tr key={section} className="hover:bg-slate-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                                        <td className="px-6 py-4 font-bold text-slate-700 dark:text-gray-200">{section}</td>
-                                        <td className="px-6 py-4 text-center text-slate-600 dark:text-gray-400">{data.total}</td>
-                                        <td className="px-6 py-4 text-center text-slate-600 dark:text-gray-400 font-medium">{data.present}</td>
-                                        <td className="px-6 py-4 w-1/3">
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex-1 bg-slate-100 dark:bg-gray-700 h-2.5 rounded-full overflow-hidden">
-                                                    <div 
-                                                        className={`h-full rounded-full ${percentage >= 90 ? 'bg-emerald-500' : percentage >= 70 ? 'bg-indigo-500' : 'bg-amber-500'}`} 
-                                                        style={{ width: `${percentage}%` }}
-                                                    ></div>
-                                                </div>
-                                                <span className="text-xs font-bold text-slate-600 dark:text-gray-400 w-9 text-right">{percentage}%</span>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                            {Object.keys(sectionStats).length === 0 && (
-                                <tr>
-                                    <td colSpan={4} className="px-6 py-8 text-center text-slate-400 dark:text-gray-500">
-                                        No hay datos de secciones disponibles.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+
+                {/* Quick Actions / Summary */}
+                <div className="bg-indigo-600 dark:bg-indigo-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl shadow-indigo-500/20 flex flex-col justify-between relative overflow-hidden">
+                    <div className="absolute top-0 right-0 -mt-10 -mr-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+                    <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-40 h-40 bg-black/10 rounded-full blur-2xl"></div>
+                    
+                    <div className="relative z-10">
+                        <h3 className="text-2xl font-black mb-2">Hola!</h3>
+                        <p className="text-indigo-100 text-sm leading-relaxed opacity-90">
+                            Recuerda revisar las alertas de ausentismo crítico. Mantener la asistencia al día es vital para la producción.
+                        </p>
+                    </div>
+
+                    <div className="relative z-10 mt-8 pt-8 border-t border-white/20">
+                        <div className="flex items-center gap-4">
+                            <div className="text-4xl font-black">{stats.attendanceRate}%</div>
+                            <div className="text-xs font-medium text-indigo-100 uppercase tracking-wide">
+                                Promedio<br/>Global
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
