@@ -1,0 +1,5 @@
+{
+  "name": "Sistema de Control de Asistencia",
+  "description": "Una aplicación web para supervisores para rastrear la asistencia de los trabajadores. Permite a los supervisores agregar, editar y eliminar trabajadores, y registrar su estado de asistencia diario en un calendario.",
+  "requestFramePermissions": []
+}
