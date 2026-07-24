@@ -14,7 +14,6 @@ export const generatePDFReport = (
     const doc = new jsPDF();
     
     // Fix para autoTable en módulos ES6 estricto
-    // @ts-ignore
     const applyPlugin = autoTable || (doc as any).autoTable; 
     if (!applyPlugin) {
         console.error("Librería autoTable no cargada correctamente.");
@@ -78,7 +77,7 @@ export const generatePDFReport = (
         ];
     });
 
-    // @ts-ignore
+    // @ts-expect-error autoTable se inyecta por plugin en tiempo de ejecución.
     doc.autoTable({
         startY: isDayHoliday ? 70 : 65,
         head: [['RUT', 'Trabajador', 'Sección', 'Estado', 'Observaciones']],
@@ -111,7 +110,7 @@ export const generatePDFReport = (
     });
 
     // --- Footer ---
-    // @ts-ignore
+    // @ts-expect-error la propiedad internal existe en tiempo de ejecución y expone paginación.
     const pageCount = doc.internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
         doc.setPage(i);

@@ -4,6 +4,7 @@ import { APP_ROUTES } from '../../config/appConfig';
 import { Sidebar } from './Sidebar';
 import { TopBar, BreadcrumbItem } from './TopBar';
 import { Icon } from '../common/UiComponents';
+import { UserRole } from '../../types/domain';
 
 interface AppLayoutProps {
     currentView: string;
@@ -30,7 +31,7 @@ export const AppLayout: React.FC<React.PropsWithChildren<AppLayoutProps>> = ({ c
         setIsOpen={setIsSidebarOpen} 
         currentView={currentView} 
         setView={setView} 
-        userRole={user?.role!} 
+        userRole={user?.role ?? UserRole.VIEWER} 
         onLogout={logout} 
       />
 
