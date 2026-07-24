@@ -9,7 +9,7 @@ export const cleanRut = (rut: string): string => {
 };
 
 export const calculateDv = (rutBody: string | number): string => {
-  let body = typeof rutBody === 'string' ? rutBody : rutBody.toString();
+  const body = typeof rutBody === 'string' ? rutBody : rutBody.toString();
   let suma = 0;
   let multiplicador = 2;
 
